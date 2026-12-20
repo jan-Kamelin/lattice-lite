@@ -24,12 +24,12 @@ export type Message = {
   author?: string
   file?: { name: string; text: string }
 }
-export type Chat = { id: string; title: string; messages: Message[] }
+export type Chat = { id: string; title: string; memory?: string; messages: Message[] }
 export type Turn = { role: Message['role'] | 'system'; content: string }
 
 export function context(messages: Message[], budget: number, system: Turn): Turn[] {
   const turns: Turn[] = []
-  for (const { role, content, file } of messages.toReversed()) {
+  for (const { role, content, file } of messages.slice().reverse()) {
     const text = file ? `Document (${file.name}):\n${file.text}\n\n${content}` : content
     if (!text) continue
     budget -= text.length + 16

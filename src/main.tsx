@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen,
+  Brain,
   ChevronDown,
   CodeXml,
   Download,
@@ -22,13 +23,17 @@ import {
   X,
 } from 'lucide-react'
 import { context, providers, requestChat, type Chat, type Connection, type Message } from './chat'
-import { initialHome, identity, letterRequest } from './continuity'
+import { initialHome, letterRequest } from './continuity'
 import { Settings } from './Settings'
 import { HomePanel } from './HomePanel'
 import { Composer } from './Composer'
 import { Reply } from './Reply'
 import { Wave } from './Wave'
 import './style.css'
+import { Gemma } from './Gemma'
+import { MemoryPanel } from './MemoryPanel'
+import { remember, withMemory } from './memory'
+import { android, device, nativeChat } from './native'
 
 const ideas = [
   { icon: Lightbulb, label: 'Brainstorm', prompt: 'Let’s brainstorm a few ideas for ' },
@@ -76,7 +81,14 @@ function App() {
   const [collapsed, collapse] = useState(false)
   const [drawer, openDrawer] = useState(false)
   const [dark, setDark] = useState(() => read('dark', false))
-  const [panel, show] = useState<'home' | 'settings' | 'search' | 'edit' | 'letter' | null>(null)
+  const [modelLabel, setLabel] = useState(() => {
+    if (!android) return ''
+    const state = device()
+    return state.models.find((m) => m.id === state.active)?.label || ''
+  })
+  const [panel, show] = useState<'memory' | 'home' | 'settings' | 'search' | 'edit' | 'letter' | null>(
+    null,
+  )
   const [query, search] = useState('')
   const [edit, setEdit] = useState<Chat>()
   const [history, setHistory] = useState(() => read<Chat[]>('history', []))
@@ -97,6 +109,7 @@ function App() {
   const [answer, stream] = useState('')
   const [download, askDownload] = useState(false)
   const [letter, setLetter] = useState('')
+  const [remembered, setRemembered] = useState(false)
   const job = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const following = useRef(true)
@@ -128,6 +141,7 @@ function App() {
     if (busy) return
     setChat(next)
     setTemporary(temp)
+    setRemembered(false)
     openDrawer(false)
     show(null)
     fail('')
@@ -157,7 +171,18 @@ function App() {
   async function generate(messages: Message[], mode: 'reply' | 'letter' = 'reply', approved = false) {
     if (job.current) return
     const writing = mode === 'letter'
-    const next = { ...chat, messages, title: chat.title || messages[0].content.slice(0, 64) }
+    const previous = chat.memory ?? ''
+    const memory =
+      temporary || writing || messages.length <= chat.messages.length
+        ? previous
+        : remember(previous, messages.at(-1)!.content)
+    if (!writing) setRemembered(memory !== previous)
+    const next = {
+      ...chat,
+      messages,
+      memory,
+      title: (chat.messages.length ? chat.title : '') || messages[0].content.slice(0, 64),
+    }
     const controller = new AbortController()
     const { signal } = controller
     job.current = controller
@@ -181,9 +206,11 @@ function App() {
       const turns = context(
         writing ? [...messages, letterRequest] : messages,
         local ? 6500 : 24000,
-        identity(temporary ? undefined : home),
+        withMemory(temporary ? undefined : home, next, messages),
       )
-      if (local) {
+      if (android) {
+        await nativeChat([turns[0], ...turns.slice(1).slice(-24)], signal, append)
+      } else if (local) {
         const engine = await import('./browser')
         if (!approved && !(await engine.cached()) && !signal.aborted) {
           askDownload(true)
@@ -222,6 +249,33 @@ function App() {
     return () => window.removeEventListener('keydown', handle)
   }, [panel, busy])
 
+  useEffect(() => android?.theme(dark), [dark])
+  useEffect(() => {
+    if (!android || !modelLabel || panel === 'settings') return
+    window.latticeBack = () => {
+      if (panel) close()
+      else if (drawer) openDrawer(false)
+      else if (!empty && !busy) switchChat()
+      else return false
+      return true
+    }
+    return () => {
+      delete window.latticeBack
+    }
+  })
+  if (android && (!modelLabel || panel === 'settings'))
+    return (
+      <div className={'app ' + (dark ? 'dark' : '')}>
+        <Gemma
+          finish={(label) => {
+            setLabel(label)
+            show(null)
+            openDrawer(false)
+            fail('')
+          }}
+        />
+      </div>
+    )
   const request = download && (
     <div className="notice">
       <strong>Run Qwen on this device</strong>
@@ -311,10 +365,21 @@ function App() {
             <PanelLeft />
           </button>
           <button className="model" disabled={busy} onClick={settings}>
-            <span>{config.model}</span>
+            <span>{android ? 'Gemma 3 ' + modelLabel : config.model}</span>
             <small>{local ? 'Local' : providers[config.provider].name}</small>
             <ChevronDown size={16} />
           </button>
+          {!temporary && (
+            <button
+              className="icon"
+              aria-label="Memory"
+              title="Memory"
+              disabled={busy}
+              onClick={() => show('memory')}
+            >
+              <Brain />
+            </button>
+          )}
           <button
             className="icon"
             title="Temporary chat"
@@ -339,7 +404,7 @@ function App() {
         </header>
         {storageError && (
           <p role="alert" className="warning">
-            Browser storage unavailable or full. Recent changes may be lost on reload.
+            Device storage unavailable or full. Recent changes may be lost on reload.
           </p>
         )}
         <div className={empty ? 'stage welcome' : 'stage'}>
@@ -400,6 +465,12 @@ function App() {
                           {status}
                         </div>
                       )
+                    )}
+                    {remembered && !busy && (
+                      <button className="write" onClick={() => show('memory')}>
+                        <Brain />
+                        Saved to chat memory
+                      </button>
                     )}
                     {request}
                     {error && (
@@ -470,6 +541,25 @@ function App() {
               openDrawer(false)
               askDownload(false)
               fail('')
+            }}
+          />
+        </Modal>
+      )}
+      {panel === 'memory' && !temporary && (
+        <Modal title="Memory" close={close}>
+          <MemoryPanel
+            current={chat.memory ?? ''}
+            shared={home.memory ?? ''}
+            save={(memory, shared) => {
+              const updated = { ...home, memory: shared }
+              setHome(updated)
+              save('home', updated)
+              const thread = { ...chat, memory }
+              if (thread.messages.length || memory || thread.title)
+                record({ ...thread, title: thread.title || 'New chat' })
+              else setChat(thread)
+              setRemembered(false)
+              close()
             }}
           />
         </Modal>

@@ -46,3 +46,23 @@ test('backup restores the voice and newest letter without leaking past letters i
   assert.doesNotMatch(identity().content, /Harmonia|newest/)
   assert.throws(() => parseHome(JSON.stringify({ ...home, letters: [null] })))
 })
+
+import { remember, withMemory } from '../src/memory.ts'
+test('memory stays scoped, ignores duplicates and preserves shared notes on transfer', () => {
+  const notes = remember('', 'Remember that my bicycle is blue')
+  assert.equal(remember(notes, 'Remember: my bicycle is blue'), notes)
+  assert.equal(remember(notes, 'Hello'), notes)
+  const home = parseHome(JSON.stringify({ ...initialHome, memory: 'I speak Welsh' }))
+  const thread = { id: '1', title: 'Trip', memory: notes, messages: [] }
+  assert.match(withMemory(home, thread, []).content, /Welsh.*bicycle/)
+  assert.doesNotMatch(withMemory(home, { ...thread, memory: '' }, []).content, /bicycle/)
+  assert.doesNotMatch(withMemory(undefined, thread, []).content, /Welsh|bicycle/)
+})
+test('retrieves relevant details from outside recent context', () => {
+  const messages: Message[] = [
+    { role: 'user', content: 'The green bicycle belongs to Morgan' },
+    ...Array<Message>(15).fill({ role: 'user', content: 'Something else' }),
+    { role: 'user', content: 'Who owns the green bicycle?' },
+  ]
+  assert.match(withMemory(initialHome, { id: '1', title: 'Trip', messages }, messages).content, /Morgan/)
+})

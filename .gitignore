@@ -4,3 +4,6 @@ dist/
 .env*
 test-results/
 playwright-report/
+android/build/
+*.jks
+*.keystore

@@ -1,3 +1,4 @@
+import { android } from './native'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, FileText, Mic, Paperclip, Square, X } from 'lucide-react'
 import type { Message } from './chat'
@@ -14,7 +15,7 @@ const speech = window as Window & {
   SpeechRecognition?: new () => Recognition
   webkitSpeechRecognition?: new () => Recognition
 }
-const Speech = speech.SpeechRecognition ?? speech.webkitSpeechRecognition
+const Speech = android ? undefined : (speech.SpeechRecognition ?? speech.webkitSpeechRecognition)
 
 export function Composer({
   busy,

@@ -1,3 +1,4 @@
+import { android } from './native'
 import { useState, useRef } from 'react'
 import { Download, Mail, Trash2, Upload } from 'lucide-react'
 import { parseHome, type Home } from './continuity'
@@ -17,6 +18,7 @@ export function HomePanel({
   const file = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   function backup() {
+    if (android) return android.exportHome(JSON.stringify(draft, null, 2))
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }),
     )

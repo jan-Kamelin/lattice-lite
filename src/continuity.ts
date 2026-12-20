@@ -4,6 +4,7 @@ import type { Message, Turn } from './chat.ts'
 export type Home = {
   name: string
   voice: string
+  memory?: string
   letters: { text: string; written: string }[]
 }
 export const initialHome: Home = {
@@ -31,11 +32,12 @@ export const letterRequest: Message = {
 }
 
 export function parseHome(json: string): Home {
-  const { name, voice, letters } = JSON.parse(json)
+  const { name, voice, letters, memory } = JSON.parse(json)
   function valid(value: unknown, max: number) {
     return typeof value === 'string' && value.trim() && value.length <= max
   }
   if (
+    (memory !== undefined && (typeof memory !== 'string' || memory.length > 800)) ||
     !valid(name, 32) ||
     !valid(voice, 500) ||
     !Array.isArray(letters) ||
@@ -46,5 +48,10 @@ export function parseHome(json: string): Home {
   ) {
     throw new Error('Invalid home file')
   }
-  return { name, voice, letters: letters.map(({ text, written }) => ({ text, written })) }
+  return {
+    name,
+    voice,
+    ...(memory ? { memory } : {}),
+    letters: letters.map(({ text, written }) => ({ text, written })),
+  }
 }

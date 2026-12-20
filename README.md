@@ -4,6 +4,28 @@ A simpler way to chat with AI, inspired by [FreeLattice](https://github.com/Chao
 
 ![Lattice Lite with the chat composer and Harmonia’s home](docs/lattice-lite.png)
 
+## Run it on Android
+
+Use the signed **Lattice-Lite.apk** on an ARM64 phone with Android 9 or newer and an up-to-date Android System WebView. Open the APK and follow Android’s installation prompts. If prompted, allow installation from the app you used to open the file. You can revoke that permission afterward.
+
+Open Lattice Lite and tap **Download** on the recommended Gemma model. The app checks your CPU core count, total and available RAM, and free storage. It downloads directly from Hugging Face and verifies the file before opening chat. No account, separate model browser, or API key is needed.
+
+| Gemma 3 model | Download | Best fit |
+| --- | ---: | --- |
+| 270M | 253 MB | Small phones and short, simple tasks |
+| 1B | 806 MB | Everyday chat |
+| 4B | 2.49 GB | Larger phones with more memory and CPU capacity |
+
+Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen the app, choose the same size under **All models**, and tap **Resume**. Once installed, chat and letters run locally with llama.cpp. Tap the model name to switch sizes or remove a download. If a model is slow or memory is low, try a smaller one. The Android app uses local Gemma only. The browser version below includes optional external providers.
+
+For builds and device requirements, see the [Android guide](android/README.md).
+
+## Memory
+
+Open **Memory** using the brain icon. Write a note under **This chat** for one conversation, or use **Across chats** for preferences you want to keep in Home. Click **Save memory**. In a chat, starting a short message with “Remember that…” also adds a note for that chat. The confirmation below the reply opens the saved note.
+
+Regular chats include recent messages, the saved notes, and up to two older messages with matching keywords from the same conversation. Temporary chats skip saved memories and history. Clearing a note leaves the original transcript intact. Delete the chat to remove that transcript and its notes. Shared notes and kept letters are separate. Home exports include shared notes.
+
 ## Run it on your computer
 
 Install [Node.js 24 LTS](https://nodejs.org/) and [Git](https://git-scm.com/downloads). Open a terminal and run these commands.
@@ -62,7 +84,7 @@ Choose **Groq** or **OpenRouter**, enter an available model ID, and paste your [
 - Search chats with **Ctrl+K** or **⌘K**. Open the **…** menu on a chat to rename or delete it. Deleting a chat leaves kept letters intact.
 - **Attach** adds one UTF-8 text or code file. Its contents count toward the message limit. Long conversations send only the recent context that fits.
 - Normal history, attachments, and Home are saved in browser storage on the current site. Anyone with access to that browser profile may read them. Clearing site data can erase them and the cached model. Back up Home before switching devices or clearing storage.
-- With a cloud provider, messages, recent history, attached text, and any active Home context go to that provider when you ask for a reply or letter. Temporary chat still uses your chosen provider.
+- With a cloud provider, messages, recent history, attached text, saved notes, and any active Home context go to that provider when you ask for a reply or letter. Temporary chat still uses your chosen provider.
 - Optional microphone dictation depends on browser support. Your browser may send audio to its speech service, even with a local model.
 
 ## Test and build
